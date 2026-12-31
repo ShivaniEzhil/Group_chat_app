@@ -10,6 +10,14 @@ function togglePassword(id, button) {
     }
 }
 
+function setStatusMessage(element, text, type) {
+    element.textContent = text;
+    element.classList.remove("success", "error");
+    if (type) {
+        element.classList.add(type);
+    }
+}
+
 // Signup functionality
 const signupForm = document.getElementById("signupForm");
 
@@ -33,18 +41,21 @@ if (signupForm) {
                 }
             );
 
-            message.style.color = "green";
-            message.textContent = response.data.message;
+            setStatusMessage(message, response.data.message, "success");
 
             // Save token after successful signup
             localStorage.setItem("token", response.data.token);
 
-        } catch (error) {
-            message.style.color = "red";
+            setTimeout(() => {
+                window.location.href = "chat.html";
+            }, 600);
 
-            message.textContent =
-                error.response?.data?.message ||
-                "Signup failed. Please try again.";
+        } catch (error) {
+            setStatusMessage(
+                message,
+                error.response?.data?.message || "Signup failed. Please try again.",
+                "error"
+            );
         }
     });
 }
@@ -69,17 +80,20 @@ if (loginForm) {
                 }
             );
 
-            message.style.color = "green";
-            message.textContent = response.data.message;
+            setStatusMessage(message, response.data.message, "success");
 
             localStorage.setItem("token", response.data.token);
 
-        } catch (error) {
-            message.style.color = "red";
+            setTimeout(() => {
+                window.location.href = "chat.html";
+            }, 600);
 
-            message.textContent =
-                error.response?.data?.message ||
-                "Login failed. Please try again.";
+        } catch (error) {
+            setStatusMessage(
+                message,
+                error.response?.data?.message || "Login failed. Please try again.",
+                "error"
+            );
         }
     });
 }

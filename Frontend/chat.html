@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>GroupChat</title>
+    <link rel="stylesheet" href="chat.css">
+</head>
+<body>
+
+<div class="app-shell" id="appShell">
+
+    <!-- Left Sidebar -->
+    <aside class="sidebar" aria-label="Conversations">
+        <header class="sidebar-header">
+            <div class="user-profile">
+                <div class="avatar avatar-self" id="currentUserAvatar">Y</div>
+                <div class="user-meta">
+                    <span class="user-name" id="currentUserName">You</span>
+                    <span class="user-status">
+                        <span class="status-dot"></span> Online
+                    </span>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="icon-btn" id="newChatBtn" title="New group" aria-label="New group">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 5v14M5 12h14"/>
+                    </svg>
+                </button>
+                <a href="login.html" class="icon-btn" id="logoutBtn" title="Logout" aria-label="Logout">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                        <polyline points="16 17 21 12 16 7"/>
+                        <line x1="21" y1="12" x2="9" y2="12"/>
+                    </svg>
+                </a>
+            </div>
+        </header>
+
+        <div class="search-bar">
+            <div class="search-input-wrap">
+                <svg class="search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="11" cy="11" r="8"/>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+                <input type="text" id="chatSearch" placeholder="Search groups or messages" aria-label="Search groups">
+            </div>
+        </div>
+
+        <div class="chat-list" id="chatList" role="list">
+            <!-- Populated by chat.js -->
+        </div>
+    </aside>
+
+    <!-- Main Chat Window -->
+    <main class="chat-main" aria-label="Chat window">
+
+        <!-- Chat Header -->
+        <header class="chat-header">
+            <div class="chat-header-left">
+                <button type="button" class="icon-btn back-btn" id="backToListBtn" title="Back to chats" aria-label="Back to chats">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"/>
+                    </svg>
+                </button>
+                <div class="avatar" id="activeChatAvatar">PC</div>
+                <div class="chat-header-info">
+                    <h1 class="chat-title" id="activeChatName">Project Crew</h1>
+                    <p class="chat-subtitle" id="activeChatMembers">You, Aarav, Meera, Kabir, Diya</p>
+                </div>
+            </div>
+
+            <div class="header-actions menu-anchor">
+                <button type="button" class="icon-btn" id="searchMsgBtn" title="Search in chat" aria-label="Search in chat">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="8"/>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                    </svg>
+                </button>
+                <button type="button" class="icon-btn" id="chatMenuBtn" title="More options" aria-label="More options" aria-expanded="false" aria-controls="chatMenu">
+                    <svg viewBox="0 0 24 24" fill="currentColor">
+                        <circle cx="12" cy="5" r="1.8"/>
+                        <circle cx="12" cy="12" r="1.8"/>
+                        <circle cx="12" cy="19" r="1.8"/>
+                    </svg>
+                </button>
+                <div class="dropdown-menu" id="chatMenu" role="menu" hidden>
+                    <button type="button" class="menu-item" id="simulateMsgBtn" role="menuitem">Simulate incoming message</button>
+                    <button type="button" class="menu-item" id="scrollBottomMenuBtn" role="menuitem">Jump to latest message</button>
+                    <button type="button" class="menu-item danger" id="clearChatBtn" role="menuitem">Clear messages</button>
+                </div>
+            </div>
+        </header>
+
+        <!-- In-chat search strip (collapsible) -->
+        <div class="in-chat-search" id="inChatSearch" hidden>
+            <input type="text" id="messageFilterInput" placeholder="Filter messages in this chat..." aria-label="Filter messages">
+            <button type="button" class="close-search-btn" id="closeSearchBtn" aria-label="Close search">&times;</button>
+        </div>
+
+        <!-- Scrollable Messages Feed -->
+        <section class="messages-wrapper">
+            <div class="messages-container" id="messagesContainer" aria-live="polite">
+                <!-- Messages populated by chat.js -->
+            </div>
+
+            <!-- Typing Indicator -->
+            <div class="typing-indicator" id="typingIndicator" hidden>
+                <span class="typing-name" id="typingName">Aarav</span> is typing
+                <span class="typing-dots"><span></span><span></span><span></span></span>
+            </div>
+
+            <!-- Floating Scroll-to-Bottom Button -->
+            <button type="button" class="scroll-bottom-btn" id="scrollBottomBtn" title="Scroll to bottom" aria-label="Scroll to bottom" hidden>
+                <span class="scroll-badge" id="scrollUnreadBadge" hidden>0</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 12 15 18 9"/>
+                </svg>
+            </button>
+        </section>
+
+        <!-- Message Composer -->
+        <footer class="composer">
+            <div class="emoji-picker" id="emojiPicker" hidden>
+                <button type="button" class="emoji-btn">😀</button>
+                <button type="button" class="emoji-btn">😂</button>
+                <button type="button" class="emoji-btn">😍</button>
+                <button type="button" class="emoji-btn">🔥</button>
+                <button type="button" class="emoji-btn">👍</button>
+                <button type="button" class="emoji-btn">🎉</button>
+                <button type="button" class="emoji-btn">❤️</button>
+                <button type="button" class="emoji-btn">🚀</button>
+                <button type="button" class="emoji-btn">✅</button>
+                <button type="button" class="emoji-btn">🙏</button>
+                <button type="button" class="emoji-btn">☕</button>
+                <button type="button" class="emoji-btn">💡</button>
+            </div>
+
+            <button type="button" class="icon-btn composer-btn" id="emojiToggleBtn" title="Insert emoji" aria-label="Insert emoji">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M8 14s1.5 2 4 2 4-2 4-2"/>
+                    <line x1="9" y1="9" x2="9.01" y2="9"/>
+                    <line x1="15" y1="9" x2="15.01" y2="9"/>
+                </svg>
+            </button>
+
+            <button type="button" class="icon-btn composer-btn" id="attachBtn" title="Attach file (UI preview)" aria-label="Attach file">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>
+                </svg>
+            </button>
+
+            <form class="message-form" id="messageForm">
+                <textarea
+                    id="messageInput"
+                    rows="1"
+                    placeholder="Type a message..."
+                    aria-label="Message input"
+                ></textarea>
+                <button type="submit" class="send-btn" id="sendBtn" title="Send message" aria-label="Send message" disabled>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"/>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+                    </svg>
+                </button>
+            </form>
+        </footer>
+
+    </main>
+
+</div>
+
+<!-- Subtle Toast Notification -->
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>
