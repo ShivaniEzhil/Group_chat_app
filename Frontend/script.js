@@ -14,35 +14,38 @@ function togglePassword(id, button) {
 const signupForm = document.getElementById("signupForm");
 
 if (signupForm) {
-    signupForm.addEventListener("submit", function(e) {
+    signupForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
         const name = document.getElementById("name").value.trim();
         const email = document.getElementById("email").value.trim();
-        const phone = document.getElementById("phone").value.trim();
+        const phoneNumber = document.getElementById("phone").value.trim();
         const password = document.getElementById("signupPassword").value;
         const message = document.getElementById("message");
 
-        if (!name || !email || !phone || !password) {
-            message.style.color = "red";
-            message.textContent = "Please fill all fields.";
-            return;
-        }
+        try {
+            const response = await axios.post("http://localhost:3000/signup",
+                {
+                    name,
+                    email,
+                    phoneNumber,
+                    password
+                }
+            );
 
-        if (!/^[0-9]{10}$/.test(phone)) {
-            message.style.color = "red";
-            message.textContent = "Enter a valid 10-digit phone number.";
-            return;
-        }
+            message.style.color = "green";
+            message.textContent = response.data.message;
 
-        if (password.length < 8) {
-            message.style.color = "red";
-            message.textContent = "Password must be at least 8 characters.";
-            return;
-        }
+            // Save token after successful signup
+            localStorage.setItem("token", response.data.token);
 
-        message.style.color = "green";
-        message.textContent = "Signup form validated successfully!";
+        } catch (error) {
+            message.style.color = "red";
+
+            message.textContent =
+                error.response?.data?.message ||
+                "Signup failed. Please try again.";
+        }
     });
 }
 
@@ -50,20 +53,33 @@ if (signupForm) {
 const loginForm = document.getElementById("loginForm");
 
 if (loginForm) {
-    loginForm.addEventListener("submit", function(e) {
+    loginForm.addEventListener("submit", async (e) => {
         e.preventDefault();
 
-        const identity = document.getElementById("loginIdentity").value.trim();
+        const emailOrPhone = document.getElementById("loginIdentity").value.trim();
         const password = document.getElementById("loginPassword").value;
+
         const message = document.getElementById("message");
 
-        if (!identity || !password) {
-            message.style.color = "red";
-            message.textContent = "Please enter all login details.";
-            return;
-        }
+        try {
+            const response = await axios.post("http://localhost:3000/login",
+                {
+                    emailOrPhone,
+                    password
+                }
+            );
 
-        message.style.color = "green";
-        message.textContent = "Login form validated successfully!";
+            message.style.color = "green";
+            message.textContent = response.data.message;
+
+            localStorage.setItem("token", response.data.token);
+
+        } catch (error) {
+            message.style.color = "red";
+
+            message.textContent =
+                error.response?.data?.message ||
+                "Login failed. Please try again.";
+        }
     });
 }
