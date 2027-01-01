@@ -179,6 +179,9 @@
 
     let activeChatId = chats[0].id;
     let currentUserId = null;
+    let socket = null;
+    let reconnectTimer = null;
+    let isLoggingOut = false;
     let searchQuery = "";
     let messageFilter = "";
     let scrolledUpUnread = 0;
@@ -336,6 +339,78 @@
                 showToast(error.response?.data?.message || "Failed to load messages");
             }
         }
+    }
+
+    // Live message helper (deduplicates by message ID)
+    function appendLiveMessage(msg) {
+        const mainChat = chats[0];
+        if (msg.id && mainChat.messages.some((m) => m.id === msg.id)) {
+            return;
+        }
+
+        const isOutgoing = currentUserId !== null && msg.userId === currentUserId;
+        const wasNearBottom = isNearBottom();
+
+        mainChat.messages.push({
+            id: msg.id ?? nextMessageId++,
+            userId: msg.userId,
+            sender: isOutgoing ? "You" : (msg.senderName || `User ${msg.userId}`),
+            text: msg.message,
+            timestamp: msg.createdAt ? new Date(msg.createdAt) : new Date(),
+            outgoing: isOutgoing
+        });
+
+        if (activeChatId !== mainChat.id) {
+            if (!isOutgoing) mainChat.unread += 1;
+            renderChatList();
+            return;
+        }
+
+        renderChatList();
+
+        if (isOutgoing || wasNearBottom) {
+            renderMessages(mainChat, { autoScroll: true });
+        } else {
+            scrolledUpUnread += 1;
+            renderMessages(mainChat, { autoScroll: false });
+            updateScrollButton();
+        }
+    }
+
+    // Connect native WebSocket for real-time updates
+    function connectWebSocket() {
+        const token = localStorage.getItem("token");
+        if (!token || isLoggingOut) return;
+
+        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+            return;
+        }
+
+        socket = new WebSocket(`ws://localhost:3000?token=${encodeURIComponent(token)}`);
+
+        socket.onmessage = (event) => {
+            try {
+                const payload = JSON.parse(event.data);
+                if (payload.type === "newMessage" && payload.data) {
+                    appendLiveMessage(payload.data);
+                }
+            } catch {
+                // Ignore malformed socket frames
+            }
+        };
+
+        socket.onclose = (event) => {
+            socket = null;
+            if (isLoggingOut || event.code === 1008 || !localStorage.getItem("token")) {
+                if (event.code === 1008) {
+                    showToast("Session expired. Please login again.");
+                }
+                return;
+            }
+
+            clearTimeout(reconnectTimer);
+            reconnectTimer = setTimeout(connectWebSocket, 3000);
+        };
     }
 
     // Scroll Helpers
@@ -613,17 +688,23 @@
 
             const saved = response.data?.data;
 
-            chat.messages.push({
-                id: saved?.id ?? nextMessageId++,
-                sender: "You",
-                text: saved?.message ?? text,
-                timestamp: saved?.createdAt ? new Date(saved.createdAt) : new Date(),
-                outgoing: true
-            });
+            if (saved) {
+                appendLiveMessage(saved);
+            } else {
+                chat.messages.push({
+                    id: nextMessageId++,
+                    sender: "You",
+                    text,
+                    timestamp: new Date(),
+                    outgoing: true
+                });
+                renderChatList();
+                if (activeChatId === chat.id) {
+                    renderMessages(chat, { autoScroll: true });
+                }
+            }
 
             messageInput.value = "";
-            renderChatList();
-            renderMessages(chat, { autoScroll: true });
             messageInput.focus();
         } catch (error) {
             if (error.response?.status === 401) {
@@ -790,6 +871,12 @@
     });
 
     logoutBtn.addEventListener("click", () => {
+        isLoggingOut = true;
+        clearTimeout(reconnectTimer);
+        if (socket) {
+            socket.close();
+            socket = null;
+        }
         localStorage.removeItem("token");
     });
 
@@ -816,6 +903,7 @@
     async function initChat() {
         await loadUserProfile();
         await loadMessages();
+        connectWebSocket();
     }
 
     initChat();

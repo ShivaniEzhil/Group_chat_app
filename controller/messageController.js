@@ -1,4 +1,5 @@
 const { User, Message } = require('../models');
+const { broadcastMessage } = require('../websocket');
 
 const addMessage = async (req, res) => {
     try {
@@ -16,15 +17,27 @@ const addMessage = async (req, res) => {
             userId: req.user.id
         });
 
+        const sender = await User.findByPk(req.user.id, {
+            attributes: ['name']
+        });
+
+        const payload = {
+            id: savedMessage.id,
+            message: savedMessage.message,
+            userId: savedMessage.userId,
+            createdAt: savedMessage.createdAt,
+            senderName: sender?.name || null
+        };
+
+        broadcastMessage({
+            type: 'newMessage',
+            data: payload
+        });
+
         return res.status(201).json({
             success: true,
             message: 'Message sent successfully',
-            data: {
-                id: savedMessage.id,
-                message: savedMessage.message,
-                userId: savedMessage.userId,
-                createdAt: savedMessage.createdAt
-            }
+            data: payload
         });
     } catch (error) {
         console.log('MESSAGE ERROR:', error);
