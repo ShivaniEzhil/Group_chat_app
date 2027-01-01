@@ -180,7 +180,6 @@
     let activeChatId = chats[0].id;
     let currentUserId = null;
     let socket = null;
-    let reconnectTimer = null;
     let isLoggingOut = false;
     let searchQuery = "";
     let messageFilter = "";
@@ -377,40 +376,36 @@
         }
     }
 
-    // Connect native WebSocket for real-time updates
-    function connectWebSocket() {
+    // Connect Socket.IO client to localhost:3000 for real-time updates
+    function connectSocket() {
         const token = localStorage.getItem("token");
-        if (!token || isLoggingOut) return;
+        if (!token || isLoggingOut || typeof io === "undefined") return;
 
-        if (socket && (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING)) {
+        if (socket && socket.connected) {
             return;
         }
 
-        socket = new WebSocket(`ws://localhost:3000?token=${encodeURIComponent(token)}`);
+        socket = io("http://localhost:3000", {
+            auth: { token }
+        });
 
-        socket.onmessage = (event) => {
-            try {
-                const payload = JSON.parse(event.data);
-                if (payload.type === "newMessage" && payload.data) {
-                    appendLiveMessage(payload.data);
-                }
-            } catch {
-                // Ignore malformed socket frames
+        socket.on("connect", () => {
+            console.log("Socket.IO connected:", socket.id);
+        });
+
+        socket.on("newMessage", (msg) => {
+            if (msg) {
+                appendLiveMessage(msg);
             }
-        };
+        });
 
-        socket.onclose = (event) => {
-            socket = null;
-            if (isLoggingOut || event.code === 1008 || !localStorage.getItem("token")) {
-                if (event.code === 1008) {
-                    showToast("Session expired. Please login again.");
-                }
-                return;
-            }
+        socket.on("connect_error", (error) => {
+            console.log("Socket.IO connection error:", error.message);
+        });
 
-            clearTimeout(reconnectTimer);
-            reconnectTimer = setTimeout(connectWebSocket, 3000);
-        };
+        socket.on("disconnect", (reason) => {
+            console.log("Socket.IO disconnected:", reason);
+        });
     }
 
     // Scroll Helpers
@@ -872,9 +867,8 @@
 
     logoutBtn.addEventListener("click", () => {
         isLoggingOut = true;
-        clearTimeout(reconnectTimer);
         if (socket) {
-            socket.close();
+            socket.disconnect();
             socket = null;
         }
         localStorage.removeItem("token");
@@ -903,7 +897,7 @@
     async function initChat() {
         await loadUserProfile();
         await loadMessages();
-        connectWebSocket();
+        connectSocket();
     }
 
     initChat();
