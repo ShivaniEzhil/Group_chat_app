@@ -29,10 +29,7 @@ const addMessage = async (req, res) => {
             senderName: sender?.name || null
         };
 
-        broadcastMessage({
-            type: 'newMessage',
-            data: payload
-        });
+        broadcastMessage(payload);
 
         return res.status(201).json({
             success: true,

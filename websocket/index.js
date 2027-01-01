@@ -1,54 +1,56 @@
-const { WebSocketServer, WebSocket } = require('ws');
+const { Server } = require('socket.io');
 const jwt = require('jsonwebtoken');
 
-let wss = null;
+let io = null;
 
-function initWebSocket(server) {
-    wss = new WebSocketServer({ server });
-
-    wss.on('connection', (ws, req) => {
-        try {
-            const url = new URL(req.url, `http://${req.headers.host}`);
-            const token = url.searchParams.get('token');
-
-            if (!token) {
-                ws.close(1008, 'Token is required');
-                return;
-            }
-
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
-            ws.userId = decoded.id;
-
-            console.log(`WebSocket connected: user ${ws.userId}`);
-
-            ws.on('close', () => {
-                console.log(`WebSocket disconnected: user ${ws.userId}`);
-            });
-
-            ws.on('error', (error) => {
-                console.log('WebSocket client error:', error.message);
-            });
-        } catch (error) {
-            ws.close(1008, 'Invalid or expired token');
+function initSocket(server) {
+    io = new Server(server, {
+        cors: {
+            origin: '*'
         }
     });
 
-    return wss;
+    io.use((socket, next) => {
+        const token = socket.handshake.auth?.token;
+
+        if (!token) {
+            return next(new Error('Token is required'));
+        }
+
+        try {
+            const decoded = jwt.verify(token, process.env.JWT_SECRET);
+            socket.userId = decoded.id;
+            return next();
+        } catch (error) {
+            return next(new Error('Invalid or expired token'));
+        }
+    });
+
+    io.on('connection', (socket) => {
+        console.log(`Socket.IO connected: ${socket.id} (user ${socket.userId})`);
+
+        socket.on('disconnect', (reason) => {
+            console.log(`Socket.IO disconnected: ${socket.id} (user ${socket.userId}) - ${reason}`);
+        });
+    });
+
+    return io;
+}
+
+function getIO() {
+    if (!io) {
+        throw new Error('Socket.IO is not initialized');
+    }
+    return io;
 }
 
 function broadcastMessage(payload) {
-    if (!wss) return;
-
-    const json = JSON.stringify(payload);
-
-    wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-            client.send(json);
-        }
-    });
+    if (!io) return;
+    io.emit('newMessage', payload);
 }
 
 module.exports = {
-    initWebSocket,
+    initSocket,
+    getIO,
     broadcastMessage
 };

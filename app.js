@@ -6,7 +6,7 @@ const app = express();
 const server = http.createServer(app);
 const cors = require('cors');
 const db = require('./utils/db-connection');
-const { initWebSocket } = require('./websocket');
+const { initSocket } = require('./websocket');
 require('./models');
 
 const userRouter = require('./router/userRouter');
@@ -18,7 +18,7 @@ app.use(express.json());
 app.use('/', userRouter);
 app.use('/', messageRouter);
 
-initWebSocket(server);
+initSocket(server);
 
 db.sync({ alter: true })
     .then(()=>{
