@@ -1,4 +1,4 @@
-const { Message } = require('../models');
+const { User, Message } = require('../models');
 
 const addMessage = async (req, res) => {
     try {
@@ -37,6 +37,43 @@ const addMessage = async (req, res) => {
     }
 };
 
+const getMessages = async (req, res) => {
+    try {
+        const messages = await Message.findAll({
+            attributes: ['id', 'message', 'userId', 'createdAt'],
+            include: [
+                {
+                    model: User,
+                    attributes: ['id', 'name']
+                }
+            ],
+            order: [['createdAt', 'ASC']]
+        });
+
+        const formattedMessages = messages.map((msg) => ({
+            id: msg.id,
+            message: msg.message,
+            userId: msg.userId,
+            createdAt: msg.createdAt,
+            senderName: msg.userTable?.name || null
+        }));
+
+        return res.status(200).json({
+            success: true,
+            data: formattedMessages
+        });
+    } catch (error) {
+        console.log('GET MESSAGES ERROR:', error);
+
+        return res.status(500).json({
+            success: false,
+            message: 'Failed to fetch messages',
+            error: error.message
+        });
+    }
+};
+
 module.exports = {
-    addMessage
+    addMessage,
+    getMessages
 };

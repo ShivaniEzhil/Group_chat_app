@@ -178,6 +178,7 @@
     ];
 
     let activeChatId = chats[0].id;
+    let currentUserId = null;
     let searchQuery = "";
     let messageFilter = "";
     let scrolledUpUnread = 0;
@@ -286,12 +287,54 @@
                 headers: { Authorization: `Bearer ${token}` }
             });
             const user = response.data?.user;
+            if (user?.id) {
+                currentUserId = user.id;
+            }
             if (user?.name) {
                 currentUserName.textContent = user.name;
                 currentUserAvatar.textContent = getInitials(user.name);
             }
         } catch {
             // Keep default guest profile when backend is offline or token is invalid
+        }
+    }
+
+    // Load persisted messages from GET /message
+    async function loadMessages() {
+        const token = localStorage.getItem("token");
+        if (!token || typeof axios === "undefined") return;
+
+        try {
+            const response = await axios.get("http://localhost:3000/message", {
+                headers: { Authorization: `Bearer ${token}` }
+            });
+
+            const rows = response.data?.data || [];
+            const dbMessages = rows.map((msg) => {
+                const isOutgoing = currentUserId !== null && msg.userId === currentUserId;
+                return {
+                    id: msg.id,
+                    userId: msg.userId,
+                    sender: isOutgoing ? "You" : (msg.senderName || `User ${msg.userId}`),
+                    text: msg.message,
+                    timestamp: new Date(msg.createdAt),
+                    outgoing: isOutgoing
+                };
+            });
+
+            const mainChat = chats[0];
+            mainChat.messages = dbMessages;
+
+            renderChatList();
+            if (activeChatId === mainChat.id) {
+                renderMessages(mainChat, { autoScroll: true, instant: true });
+            }
+        } catch (error) {
+            if (error.response?.status === 401) {
+                showToast("Session expired. Please login again.");
+            } else {
+                showToast(error.response?.data?.message || "Failed to load messages");
+            }
         }
     }
 
@@ -769,5 +812,11 @@
     renderHeader(initialChat);
     renderMessages(initialChat, { autoScroll: true, instant: true });
     autoResizeInput();
-    loadUserProfile();
+
+    async function initChat() {
+        await loadUserProfile();
+        await loadMessages();
+    }
+
+    initChat();
 })();
