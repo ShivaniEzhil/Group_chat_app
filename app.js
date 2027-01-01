@@ -4,14 +4,16 @@ const express = require('express');
 const app = express();
 const cors = require('cors');
 const db = require('./utils/db-connection');
-require('./models/user');
+require('./models');
 
 const userRouter = require('./router/userRouter');
+const messageRouter = require('./router/messageRouter');
 
 app.use(cors());
 app.use(express.json());
 
 app.use('/', userRouter);
+app.use('/', messageRouter);
 
 db.sync({ alter: true })
     .then(()=>{

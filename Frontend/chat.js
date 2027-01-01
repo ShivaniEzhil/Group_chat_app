@@ -538,24 +538,60 @@
     }
 
     // Send Outgoing Message
-    function sendMessage() {
+    let isSending = false;
+
+    async function sendMessage() {
+        if (isSending) return;
+
         const text = messageInput.value.trim();
         if (!text) return;
 
-        const chat = getActiveChat();
-        chat.messages.push({
-            id: nextMessageId++,
-            sender: "You",
-            text,
-            timestamp: new Date(),
-            outgoing: true
-        });
+        const token = localStorage.getItem("token");
+        if (!token) {
+            showToast("Please login first to send messages");
+            return;
+        }
 
-        messageInput.value = "";
-        autoResizeInput();
-        renderChatList();
-        renderMessages(chat, { autoScroll: true });
-        messageInput.focus();
+        if (typeof axios === "undefined") {
+            showToast("Unable to reach server client. Please refresh.");
+            return;
+        }
+
+        const chat = getActiveChat();
+        isSending = true;
+        sendBtn.disabled = true;
+
+        try {
+            const response = await axios.post(
+                "http://localhost:3000/message",
+                { message: text },
+                { headers: { Authorization: `Bearer ${token}` } }
+            );
+
+            const saved = response.data?.data;
+
+            chat.messages.push({
+                id: saved?.id ?? nextMessageId++,
+                sender: "You",
+                text: saved?.message ?? text,
+                timestamp: saved?.createdAt ? new Date(saved.createdAt) : new Date(),
+                outgoing: true
+            });
+
+            messageInput.value = "";
+            renderChatList();
+            renderMessages(chat, { autoScroll: true });
+            messageInput.focus();
+        } catch (error) {
+            if (error.response?.status === 401) {
+                showToast("Session expired. Please login again.");
+            } else {
+                showToast(error.response?.data?.message || "Failed to send message");
+            }
+        } finally {
+            isSending = false;
+            autoResizeInput();
+        }
     }
 
     // Simulate Incoming Message (great for testing scroll behavior)
