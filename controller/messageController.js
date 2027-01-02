@@ -1,5 +1,5 @@
 const { User, Message } = require('../models');
-const { broadcastMessage } = require('../websocket');
+const { broadcastMessage } = require('../socket-io');
 
 const addMessage = async (req, res) => {
     try {

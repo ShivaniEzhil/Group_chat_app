@@ -6,7 +6,7 @@ const app = express();
 const server = http.createServer(app);
 const cors = require('cors');
 const db = require('./utils/db-connection');
-const { initSocket } = require('./websocket');
+const { initSocket } = require('./socket-io');
 require('./models');
 
 const userRouter = require('./router/userRouter');

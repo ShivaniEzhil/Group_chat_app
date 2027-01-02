@@ -1,5 +1,6 @@
 const { Server } = require('socket.io');
-const socketAuthMiddleware = require('../middleware/socketAuthMiddleware');
+const socketAuthMiddleware = require('./middleware');
+const registerChatHandlers = require('./handlers/chat');
 
 let io = null;
 
@@ -13,11 +14,7 @@ function initSocket(server) {
     io.use(socketAuthMiddleware);
 
     io.on('connection', (socket) => {
-        console.log(`Socket.IO connected: ${socket.user.name} (user ${socket.user.id}, socket ${socket.id})`);
-
-        socket.on('disconnect', (reason) => {
-            console.log(`Socket.IO disconnected: ${socket.user.name} (user ${socket.user.id}, socket ${socket.id}) - ${reason}`);
-        });
+        registerChatHandlers(io, socket);
     });
 
     return io;
