@@ -1,6 +1,7 @@
 const { Server } = require('socket.io');
 const socketAuthMiddleware = require('./middleware');
 const registerChatHandlers = require('./handlers/chat');
+const registerPersonalChatHandlers = require('./handlers/personalChat');
 
 let io = null;
 
@@ -15,6 +16,7 @@ function initSocket(server) {
 
     io.on('connection', (socket) => {
         registerChatHandlers(io, socket);
+        registerPersonalChatHandlers(io, socket);
     });
 
     return io;
