@@ -1,5 +1,5 @@
 const { Server } = require('socket.io');
-const jwt = require('jsonwebtoken');
+const socketAuthMiddleware = require('../middleware/socketAuthMiddleware');
 
 let io = null;
 
@@ -10,27 +10,13 @@ function initSocket(server) {
         }
     });
 
-    io.use((socket, next) => {
-        const token = socket.handshake.auth?.token;
-
-        if (!token) {
-            return next(new Error('Token is required'));
-        }
-
-        try {
-            const decoded = jwt.verify(token, process.env.JWT_SECRET);
-            socket.userId = decoded.id;
-            return next();
-        } catch (error) {
-            return next(new Error('Invalid or expired token'));
-        }
-    });
+    io.use(socketAuthMiddleware);
 
     io.on('connection', (socket) => {
-        console.log(`Socket.IO connected: ${socket.id} (user ${socket.userId})`);
+        console.log(`Socket.IO connected: ${socket.user.name} (user ${socket.user.id}, socket ${socket.id})`);
 
         socket.on('disconnect', (reason) => {
-            console.log(`Socket.IO disconnected: ${socket.id} (user ${socket.userId}) - ${reason}`);
+            console.log(`Socket.IO disconnected: ${socket.user.name} (user ${socket.user.id}, socket ${socket.id}) - ${reason}`);
         });
     });
 
