@@ -179,6 +179,7 @@
 
     let activeChatId = chats[0].id;
     let currentUserId = null;
+    let currentPersonalRoom = null;
     let socket = null;
     let isLoggingOut = false;
     let searchQuery = "";
@@ -191,6 +192,8 @@
     const appShell = document.getElementById("appShell");
     const chatListEl = document.getElementById("chatList");
     const chatSearchEl = document.getElementById("chatSearch");
+    const personalChatForm = document.getElementById("personalChatForm");
+    const personalEmailInput = document.getElementById("personalEmailInput");
     const activeChatAvatar = document.getElementById("activeChatAvatar");
     const activeChatName = document.getElementById("activeChatName");
     const activeChatMembers = document.getElementById("activeChatMembers");
@@ -376,6 +379,93 @@
         }
     }
 
+    // Personal chat helpers
+    function getOrCreatePersonalChat({ roomId, targetUserId, targetUserName, targetUserEmail }) {
+        let chat = chats.find((c) => c.id === roomId);
+        if (!chat) {
+            const label = targetUserName || targetUserEmail || `User ${targetUserId}`;
+            chat = {
+                id: roomId,
+                name: label,
+                initials: getInitials(label),
+                members: [targetUserEmail || "Personal Chat"],
+                unread: 0,
+                messages: [],
+                isPersonal: true,
+                targetUserId,
+                targetUserEmail: targetUserEmail || ""
+            };
+            chats.unshift(chat);
+        } else {
+            if (targetUserName) {
+                chat.name = targetUserName;
+                chat.initials = getInitials(targetUserName);
+            }
+            if (targetUserEmail) {
+                chat.targetUserEmail = targetUserEmail;
+                chat.members = [targetUserEmail];
+            }
+            if (targetUserId) {
+                chat.targetUserId = targetUserId;
+            }
+        }
+        return chat;
+    }
+
+    function leaveActivePersonalRoom(nextRoomId = null) {
+        if (!currentPersonalRoom) return;
+        if (nextRoomId && currentPersonalRoom.roomId === nextRoomId) return;
+
+        if (socket && socket.connected) {
+            socket.emit("leave_room", { roomId: currentPersonalRoom.roomId });
+        }
+        currentPersonalRoom = null;
+    }
+
+    function appendPersonalMessage(msg) {
+        const isOutgoing = currentUserId !== null && msg.userId === currentUserId;
+        const fallbackName = isOutgoing
+            ? currentPersonalRoom?.targetUserName || `User ${msg.targetUserId}`
+            : msg.senderName || `User ${msg.userId}`;
+        const otherUserId = isOutgoing ? msg.targetUserId : msg.userId;
+
+        const chat = getOrCreatePersonalChat({
+            roomId: msg.roomId,
+            targetUserId: otherUserId,
+            targetUserName: isOutgoing ? undefined : msg.senderName || fallbackName,
+            targetUserEmail: currentPersonalRoom?.roomId === msg.roomId
+                ? currentPersonalRoom.targetUserEmail
+                : undefined
+        });
+
+        const wasNearBottom = isNearBottom();
+
+        chat.messages.push({
+            id: nextMessageId++,
+            userId: msg.userId,
+            sender: isOutgoing ? "You" : (msg.senderName || `User ${msg.userId}`),
+            text: msg.message,
+            timestamp: msg.createdAt ? new Date(msg.createdAt) : new Date(),
+            outgoing: isOutgoing
+        });
+
+        if (activeChatId !== chat.id) {
+            if (!isOutgoing) chat.unread += 1;
+            renderChatList();
+            return;
+        }
+
+        renderChatList();
+
+        if (isOutgoing || wasNearBottom) {
+            renderMessages(chat, { autoScroll: true });
+        } else {
+            scrolledUpUnread += 1;
+            renderMessages(chat, { autoScroll: false });
+            updateScrollButton();
+        }
+    }
+
     // Connect Socket.IO client to localhost:3000 for real-time updates
     function connectSocket() {
         const token = localStorage.getItem("token");
@@ -397,6 +487,32 @@
             if (msg) {
                 appendLiveMessage(msg);
             }
+        });
+
+        socket.on("room_joined", (data) => {
+            if (!data?.roomId) return;
+
+            currentPersonalRoom = {
+                roomId: data.roomId,
+                targetUserId: data.targetUserId,
+                targetUserName: data.targetUserName,
+                targetUserEmail: data.targetUserEmail
+            };
+
+            const personalChat = getOrCreatePersonalChat(data);
+            selectChat(personalChat.id, { skipSocketSync: true });
+            personalEmailInput.value = "";
+            showToast(`Joined chat with ${personalChat.name}`);
+        });
+
+        socket.on("new_message", (msg) => {
+            if (msg && msg.roomId) {
+                appendPersonalMessage(msg);
+            }
+        });
+
+        socket.on("personal_error", (err) => {
+            showToast(err?.message || "Personal chat error");
         });
 
         socket.on("connect_error", (error) => {
@@ -623,10 +739,25 @@
     }
 
     // Select a Chat
-    function selectChat(chatId) {
-        activeChatId = chatId;
-        const chat = getActiveChat();
-        chat.unread = 0;
+    function selectChat(chatId, { skipSocketSync = false } = {}) {
+        const targetChat = chats.find((c) => c.id === chatId) || chats[0];
+
+        if (!skipSocketSync) {
+            if (targetChat.isPersonal) {
+                leaveActivePersonalRoom(targetChat.id);
+                if (socket && socket.connected && currentPersonalRoom?.roomId !== targetChat.id) {
+                    socket.emit("join_room", {
+                        targetEmail: targetChat.targetUserEmail || undefined,
+                        targetUserId: targetChat.targetUserId
+                    });
+                }
+            } else {
+                leaveActivePersonalRoom();
+            }
+        }
+
+        activeChatId = targetChat.id;
+        targetChat.unread = 0;
         scrolledUpUnread = 0;
         messageFilter = "";
         messageFilterInput.value = "";
@@ -635,8 +766,8 @@
         emojiPicker.hidden = true;
 
         renderChatList();
-        renderHeader(chat);
-        renderMessages(chat, { autoScroll: true, instant: true });
+        renderHeader(targetChat);
+        renderMessages(targetChat, { autoScroll: true, instant: true });
 
         appShell.classList.add("mobile-chat-open");
         messageInput.focus();
@@ -671,6 +802,24 @@
         }
 
         const chat = getActiveChat();
+
+        if (chat.isPersonal) {
+            if (!socket || !socket.connected) {
+                showToast("Not connected to server yet. Please wait.");
+                return;
+            }
+
+            socket.emit("new_message", {
+                targetUserId: chat.targetUserId,
+                message: text
+            });
+
+            messageInput.value = "";
+            autoResizeInput();
+            messageInput.focus();
+            return;
+        }
+
         isSending = true;
         sendBtn.disabled = true;
 
@@ -789,6 +938,25 @@
         renderChatList();
     });
 
+    personalChatForm.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const targetEmail = personalEmailInput.value.trim().toLowerCase();
+        if (!targetEmail) return;
+
+        if (!localStorage.getItem("token")) {
+            showToast("Please login first to start a personal chat");
+            return;
+        }
+
+        if (!socket || !socket.connected) {
+            showToast("Socket not connected yet. Please try again.");
+            return;
+        }
+
+        leaveActivePersonalRoom();
+        socket.emit("join_room", { targetEmail });
+    });
+
     backToListBtn.addEventListener("click", () => {
         appShell.classList.remove("mobile-chat-open");
     });
@@ -867,6 +1035,7 @@
 
     logoutBtn.addEventListener("click", () => {
         isLoggingOut = true;
+        leaveActivePersonalRoom();
         if (socket) {
             socket.disconnect();
             socket = null;

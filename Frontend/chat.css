@@ -185,6 +185,60 @@ body {
     flex-shrink: 0;
 }
 
+/* Personal Chat Email Join Form */
+.personal-chat-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    background: var(--brand-50);
+    flex-shrink: 0;
+}
+
+.personal-chat-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 8px 11px;
+    border-radius: 10px;
+    border: 1px solid var(--border-strong);
+    background: #ffffff;
+    color: var(--text-main);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.personal-chat-form input::placeholder {
+    color: var(--text-muted);
+}
+
+.personal-chat-form input:focus {
+    border-color: var(--brand-600);
+    box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.14);
+}
+
+.personal-chat-form button {
+    padding: 8px 14px;
+    border: none;
+    border-radius: 10px;
+    background: linear-gradient(135deg, var(--brand-700), var(--brand-600));
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: filter 0.16s ease, transform 0.14s ease;
+}
+
+.personal-chat-form button:hover {
+    filter: brightness(1.06);
+}
+
+.personal-chat-form button:active {
+    transform: scale(0.97);
+}
+
 .search-input-wrap {
     position: relative;
     display: flex;
